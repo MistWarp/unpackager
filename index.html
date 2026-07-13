@@ -311,7 +311,14 @@
             item.textContent = `✓ ${content}`;
           } else {
             const errorContent = document.createElement('div');
-            errorContent.innerHTML = `<strong>✗ ${fileName}:</strong><br><pre style="margin: 5px 0; font-size: 12px;">${content}</pre>`;
+            const heading = document.createElement('strong');
+            heading.textContent = `✗ ${fileName}:`;
+            const pre = document.createElement('pre');
+            pre.style.cssText = 'margin: 5px 0; font-size: 12px;';
+            pre.textContent = content;
+            errorContent.appendChild(heading);
+            errorContent.appendChild(document.createElement('br'));
+            errorContent.appendChild(pre);
             item.appendChild(errorContent);
           }
           
