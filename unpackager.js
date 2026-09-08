@@ -289,7 +289,10 @@ var unpackage = (function() {
 
         // Remove extra files that aren't part of the project but are in the same folder
         // This removes extra files from HTMLifier zips of Scratch 3 projects
-        for (const path of Object.keys(innerZip.files)) {
+        for (const fullPath of Object.keys(innerZip.files)) {
+          if (!fullPath.startsWith(innerZip.root)) continue;
+          const path = fullPath.slice(innerZip.root.length);
+          if (!path) continue;
           if (path === 'project.json') {
             // keep
           } else if (/^[a-f0-9]{32}\.[a-z0-9]{3}$/i.test(path)) {

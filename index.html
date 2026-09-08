@@ -176,13 +176,12 @@
       <input type="file" class="file-input" accept=".zip, .html" multiple autocomplete="off">
 
       <div class="bulk-controls" style="display: none;">
-        <p><strong>Bulk Processing Options:</strong></p>
+        <h2>Bulk processing</h2>
         <label>
           Batch size: <select class="batch-size">
-            <option value="10">10 files at once</option>
-            <option value="25" selected>25 files at once</option>
-            <option value="50">50 files at once</option>
-            <option value="100">100 files at once</option>
+            <option value="2">2 files at once</option>
+            <option value="4" selected>4 files at once</option>
+            <option value="8">8 files at once</option>
           </select>
         </label>
         <label>
@@ -329,6 +328,7 @@
         const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
         const processBatch = async (files, batchSize) => {
+          batchSize = Math.max(1, Math.min(8, batchSize || 4));
           const batches = [];
           for (let i = 0; i < files.length; i += batchSize) {
             batches.push(files.slice(i, i + batchSize));
@@ -351,26 +351,17 @@
                 processedFiles++;
                 successCount++;
                 updateProgress();
-                return { success: true, file, blob };
+                createResultItem(file.name, true, '', blob);
               } catch (error) {
                 processedFiles++;
                 errorCount++;
                 updateProgress();
                 console.error(`Error processing ${file.name}:`, error);
-                return { success: false, file, error };
+                createResultItem(file.name, false, error.stack || error.message || error);
               }
             });
 
-            const results = await Promise.all(batchPromises);
-            
-            // Create result items for this batch
-            results.forEach(result => {
-              if (result.success) {
-                createResultItem(result.file.name, true, '', result.blob);
-              } else {
-                createResultItem(result.file.name, false, result.error.stack || result.error.message || result.error);
-              }
-            });
+            await Promise.all(batchPromises);
 
             // Small delay between batches to prevent UI freezing
             await sleep(50);
@@ -379,17 +370,15 @@
 
         const processInput = async () => {
           const files = Array.from(fileInput.files);
-          if (files.length === 0) {
+          if (isProcessing || files.length === 0) {
             return;
           }
 
           // Clear previous results
-          while (downloadSection.firstChild) {
-            if (downloadSection.firstChild.href) {
-              URL.revokeObjectURL(downloadSection.firstChild.href);
-            }
-            downloadSection.firstChild.remove();
-          }
+          downloadSection.querySelectorAll('a[href^="blob:"]').forEach(link => {
+            URL.revokeObjectURL(link.href);
+          });
+          downloadSection.replaceChildren();
 
           // Reset counters
           totalFiles = files.length;
@@ -400,6 +389,7 @@
           shouldCancel = false;
           isPaused = false;
           isProcessing = true;
+          fileInput.disabled = true;
 
           // Show bulk controls for multiple files
           if (files.length > 1) {
@@ -420,15 +410,16 @@
             await processBatch(files, batchSize);
 
             if (shouldCancel) {
-              progressText.textContent += ' | CANCELLED';
+              progressText.textContent += ' | Cancelled';
             } else {
-              progressText.textContent += ' | COMPLETED';
+              progressText.textContent += ' | Completed';
             }
           } catch (e) {
             console.error('Bulk processing error:', e);
             createResultItem('Bulk Processing', false, e.stack || e.message || e);
           } finally {
             isProcessing = false;
+            fileInput.disabled = false;
             pauseResumeBtn.disabled = true;
             cancelBtn.disabled = true;
             
@@ -448,7 +439,7 @@
           pauseResumeBtn.textContent = isPaused ? 'Resume' : 'Pause';
           
           if (isPaused) {
-            progressText.textContent += ' | PAUSED';
+            progressText.textContent += ' | Paused';
           } else {
             updateProgress(); // This will remove the PAUSED text
           }
@@ -477,7 +468,7 @@
               document.body.appendChild(link);
               link.click();
               document.body.removeChild(link);
-              URL.revokeObjectURL(link.href);
+              setTimeout(() => URL.revokeObjectURL(link.href), 4000);
             }, index * 200); // 200ms delay between downloads
           });
         };
